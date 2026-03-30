@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BASIC Phonics Mastery</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        body { font-family: 'Lexend', sans-serif; background-color: #f8fafc; }
+        .comic-font { font-family: 'Comic Neue', cursive; }
+        @keyframes tokenBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-14px); }
+        }
+        .animate-token { animation: tokenBounce 0.4s ease-out; }
+        * { -webkit-tap-highlight-color: transparent; }
+        .slide-scroll { overflow-y: auto; scrollbar-width: thin; }
+        .slide-scroll::-webkit-scrollbar { width: 4px; }
+        .slide-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .btn-pop { box-shadow: 0 5px 0px 0px rgba(0,0,0,0.12); transition: all 0.1s ease; }
+        .btn-pop:active { box-shadow: 0 1px 0px 0px rgba(0,0,0,0.1); transform: translateY(4px); }
+    </style>
+</head>
+<body class="text-slate-800">
+    <div id="root" class="w-full h-full flex flex-col"></div>
+    <script type="text/babel">
+        const { useState, useMemo, useRef } = React;
+
+        // --- ICONS ---
+        const ChevronLeft  = ({ size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>;
+        const ChevronRight = ({ size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>;
+        const Home         = ({ size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
+        const TimerIcon    = ({ size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+        const ThumbsUp     = ({ size=40, className="" }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"/></svg>;
+        const ThumbsDown   = ({ size=40, className="" }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22h0a3.13 3.13 0 0 1-3-3.88Z"/></svg>;
+
+        // --- SOURCE DATA ---
+        const STORIES = [
+            // Week 1: Short-a
+            "Sam has a fat cat. The cat sat on a flat mat. Sam sat by the cat. The cat napped on the mat all day long.",
+            "A tan bat sat on the back of a van. Dad saw the bat and did not tap it. The bat had a nap on top of the van.",
+            "Dan saw a fox by a gap in the fence. The fox ran past the van. Dan ran to tell Nan. Nan did not see the fox.",
+            "The lad had a hat and a bag. He sat in the back of the van. He had a map on his lap. The lad went on a big trip.",
+            "Jan and Sam got in the tan van. Jan had a map. Sam had a bag of snacks. They went far and far in the tan van.",
+            // Week 2: Short-i
+            "I have a big pig. My pig is in a pen with six pigs. The pigs sit and dig in the mud. My pig is the big one.",
+            "Tim has a big tin bin. He put in a fig, a pin, and a lid. Tim filled his tin bin right to the brim.",
+            "Kim and Pip sit on a big log by the hill. Kim did a jig on the log. Pip did a jig, too. They had so much fun.",
+            "We had a big cob at the pond. Kim bit the cob. It was crisp and hot. We all had a big cob and had fun.",
+            "I have a pet. She is a red hen. My hen hid six big eggs in the bin. I did not see my hen, but I found the eggs.",
+            // Week 3: Short-o
+            "Tom has a big net. He hops to the pond with his net. He got a frog in the net! Tom smiles and lets the frog go.",
+            "Bob has a pug. The pug hops on Bob's cot. The pug naps on top of Bob's socks. Bob and his pug nap as one.",
+            "Don's dog got in the mud by the pond. The dog ran to Don. Don got mud on his top and on his socks. What a mess!",
+            "Mom got a pot of jam from the shop. She set the pot on top of the box. Tom got some jam and had it on his cob.",
+            "Tom has a big top hat. The hat fell off the cot. The dog got the hat and ran! Tom got the hat back from the dog.",
+            // Week 4: Short-e / Short-u
+            "Bud has a big red bag. Bud put his lunch and a mug in the bag. Bud ran to catch the bus with his big red bag.",
+            "Gus dug a big pit by the shed. The pup fell in the pit! Gus ran to get a net. Gus got the pup out of the pit.",
+            "Jen has a red hen. The hen sat on a pin! Jen got the vet fast. The vet fixed the hen. The hen felt well.",
+            "Ted must fix the shed. He got a set of nuts and pegs. He set a peg in the gap and a nut on the peg. Ted did it!",
+            "Bev must mop the hut. She fills up a big red tub. She mops and mops. The hut is clean! Bev sits down to rest.",
+            // Week 5: Digraphs SH / CH
+            "Chad has a big box of shells. Chad puts the shells on the shelf. He shuts the box and puts it up high. His shell box is full.",
+            "Josh has a big dog. The dog ran to the shed. Josh ran to the shed and shut the door. The dog is safe in the shed.",
+            "Chen took her sick fish to the vet in a dish. The vet checked the fish and said it was fine. Chen was so glad.",
+            "Tish has ten chips in a dish. She sits on the step and chomps on all ten chips. Tish thinks chips are the best snack.",
+            "Chet met a kid at the shop. The kid had a big ship on the shelf. Chet and the kid both loved ships. They were glad they met.",
+            // Week 6: Digraphs TH / CK
+            "Dad got a thick mug and a thick cup. He put hot drinks in both. The thick mugs kept the drinks warm. Dad sat back and smiled.",
+            "The thick dock had a small hatch. Seth saw a sub come through the hatch! The sub came back with lots of fish in it.",
+            "Seth has a thick rug by his bed. His dog slept on the thick rug each day. Seth got thick socks and sat on the rug with the dog.",
+            "Kim went down the path by the thick dock. She walked back and forth on the path. She sat down at the end to rest.",
+            "This thick ship went out to the dock. Seth went on the ship with his dad. Seth sat on the thick deck. He loved it all.",
+            // Week 7: Consonant Blends
+            "Stan went for a run down the path. He tripped on a rock and got a cut on his shin. Stan put a cloth on it. It got well fast.",
+            "Brent got chips and a drink at the stand. The chips were crisp and good. Brent chomped on each chip. All gone in no time!",
+            "Glen and Prim sang a song by the pond. The song was of frogs and bugs. The frogs in the pond seemed to like it, too.",
+            "Brad had some cash in his fist. He ran to the stand and spent it on a big stack of chips and a crisp cold drink.",
+            "Fran and Glen found a big shell on the sand. They held the shell up to the sun. It was pink and bright. They kept it.",
+            // Week 8: Review
+            "Seth went to the dock with his rod and thick net. He cast the rod far in the pond. He got three big fish! What a great day.",
+            "Beth gave her dog a bath in the big tub. The dog shook and got wet. Beth got wet, too. Both Beth and the dog had a bath!",
+            "Rich is good at math. He does math with shells and sticks. Rich lines up ten shells and picks three. He thinks math is the best.",
+            "Seth's dog got a cut on his back leg on the path. Seth and his dad went to the vet. The vet fixed the leg. The dog felt well.",
+            "Rich and Beth went to the shops. Beth found thick socks and a soft cap. Rich got both for Beth. Rich and Beth had a great day."
+        ];
+
+        // Two segmenting words per session: a CVC word + a blend or digraph word
+        const SEGMENT_PAIRS = [
+            // W1 short-a
+            ["man","flat"], ["van","snap"], ["map","trap"], ["ham","plan"], ["lap","clap"],
+            // W2 short-i
+            ["rig","drip"], ["tin","spin"], ["sit","grit"], ["win","twin"], ["mix","trip"],
+            // W3 short-o
+            ["pot","stop"], ["top","drop"], ["fog","frog"], ["dot","plot"], ["cob","blob"],
+            // W4 short-e/u
+            ["bed","sled"], ["fed","fled"], ["ten","stem"], ["bud","drum"], ["cub","club"],
+            // W5 sh/ch
+            ["ship","chat"], ["shop","chin"], ["wish","chip"], ["cash","shed"], ["fish","chop"],
+            // W6 th/ck
+            ["path","back"], ["math","duck"], ["bath","neck"], ["thick","rock"], ["thin","lock"],
+            // W7 blends
+            ["snap","flat"], ["trip","sled"], ["grip","clan"], ["drop","step"], ["slim","crop"],
+            // W8 review
+            ["dish","snap"], ["fish","drop"], ["thin","flat"], ["rock","grip"], ["flash","thick"]
+        ];
+
+        // Clean nonsense words: CVC, blend-onset (CCVC), or digraph patterns only
+        const PSEUDOS = [
+            "vop","dib","wug","tep","jaf",
+            "miv","gub","pof","zat","yop",
+            "wib","nop","luf","dav","vam",
+            "pux","kep","fuv","bej","gid",
+            "shob","ched","thuv","shev","chom",
+            "thub","shov","chuf","thep","shum",
+            "stob","snev","flob","trop","blom",
+            "spov","clud","frob","swip","plob"
+        ];
+
+        const SYNTAX_DATA = [
+            { type:'unscramble', words:['is','The','.','fast','cat'], correct:'The cat is fast.' },
+            { type:'judge', sentence:'The bat can fly.', isCorrect:true, error:'Not quite! This IS a complete sentence — the bat is who, and can fly is the action.' },
+            { type:'match', who:'The red fox', choices:['ran to the log.','is big and blue.','sat on a bus.'], correctIdx:0 },
+            { type:'punctuation', sentence:'Can the lad run', correct:'?' },
+            { type:'proofreader', sentence:'the van is big.', choices:[{word:'the',error:'The first word in a sentence must start with a capital letter.'}], right:'The van is big.' },
+
+            { type:'unscramble', words:['can','A','dig','.','pig'], correct:'A pig can dig.' },
+            { type:'judge', sentence:'In the big, dark bin.', isCorrect:false, error:'Fragment! This group of words has no "who" and no action word.' },
+            { type:'match', who:'A fast pig', choices:['is on the shelf.','ran in the mud.','sang a big song.'], correctIdx:1 },
+            { type:'punctuation', sentence:'The cob is hot', correct:'.' },
+            { type:'proofreader', sentence:'i see the hen.', choices:[{word:'i',error:'The word "I" must always be a capital letter when it stands alone.'}], right:'I see the hen.' },
+
+            { type:'unscramble', words:['big','.','The','is','dog'], correct:'The dog is big.' },
+            { type:'judge', sentence:'The fat pug on the cot.', isCorrect:false, error:'Fragment! This thought is missing an action word (verb).' },
+            { type:'match', who:'The wet mud', choices:['ran to the log.','sang a big song.','got on my sock.'], correctIdx:2 },
+            { type:'punctuation', sentence:'Wow, what a mess', correct:'!' },
+            { type:'proofreader', sentence:'dad has a big hat.', choices:[{word:'dad',error:'The first word in a sentence must start with a capital letter.'}], right:'Dad has a big hat.' },
+
+            { type:'unscramble', words:['red','.','The','is','bag'], correct:'The bag is red.' },
+            { type:'judge', sentence:'Gus can fix the shed.', isCorrect:true, error:'Not quite! This IS a complete sentence — Gus is who, and can fix is the action.' },
+            { type:'match', who:'A thin red pin', choices:['ran to the vet.','is on the rug.','sang a big song.'], correctIdx:1 },
+            { type:'punctuation', sentence:'Can you fix this', correct:'?' },
+            { type:'proofreader', sentence:'i can mop it up.', choices:[{word:'i',error:'The word "I" must always be a capital letter when it stands alone.'}], right:'I can mop it up.' },
+
+            { type:'unscramble', words:['a','has','.','box','Chad'], correct:'Chad has a box.' },
+            { type:'judge', sentence:'A big dog in the shed.', isCorrect:false, error:'Fragment! This thought is missing an action word (verb).' },
+            { type:'match', who:'The kind vet', choices:['is on the shelf.','sat in the mud.','checks the fish.'], correctIdx:2 },
+            { type:'punctuation', sentence:'I see ten chips', correct:'.' },
+            { type:'proofreader', sentence:'chen met a new pal.', choices:[{word:'chen',error:'Names always start with a capital letter.'}], right:'Chen met a new pal.' },
+
+            { type:'unscramble', words:['full','cup','.','The','is'], correct:'The cup is full.' },
+            { type:'judge', sentence:'The sub went down deep.', isCorrect:true, error:'Not quite! This IS a complete sentence — the sub is who, and went is the action.' },
+            { type:'match', who:'A thick rug', choices:['is on the path.','ran to the dock.','sang a big song.'], correctIdx:0 },
+            { type:'punctuation', sentence:'Watch out for that path', correct:'!' },
+            { type:'proofreader', sentence:'i went on the ship.', choices:[{word:'i',error:'The word "I" must always be a capital letter when it stands alone.'}], right:'I went on the ship.' },
+
+            { type:'unscramble', words:['shin','his','Stan','.','hurt'], correct:'Stan hurt his shin.' },
+            { type:'judge', sentence:'Crisp chips in a big bag.', isCorrect:false, error:'Fragment! This group of words has no action word (verb). Who is doing something?' },
+            { type:'match', who:'A fun song', choices:['ran to the shop.','sat on the path.','can make you smile.'], correctIdx:2 },
+            { type:'punctuation', sentence:'Did you find the cash', correct:'?' },
+            { type:'proofreader', sentence:'fran found a big shell.', choices:[{word:'fran',error:'Names always start with a capital letter.'}], right:'Fran found a big shell.' },
+
+            { type:'unscramble', words:['can','.','fish','swim','The'], correct:'The fish can swim.' },
+            { type:'judge', sentence:'Beth gave the dog a bath.', isCorrect:true, error:'Not quite! This IS a complete sentence — Beth is who, and gave is the action.' },
+            { type:'match', who:'Hard math', choices:['ran to the shop.','can be so fun.','sat on the path.'], correctIdx:1 },
+            { type:'punctuation', sentence:'Seth has a sore leg', correct:'.' },
+            { type:'proofreader', sentence:'i think he is rich.', choices:[{word:'i',error:'The word "I" must always be a capital letter when it stands alone.'}], right:'I think he is rich.' }
+        ];
+
+        const generateData = () => {
+            const data = {};
+            const digraphMap = {
+                // SH words
+                'ship':['sh','i','p'], 'shop':['sh','o','p'], 'shut':['sh','u','t'],
+                'shell':['sh','e','ll'], 'shed':['sh','e','d'], 'fish':['f','i','sh'],
+                'dish':['d','i','sh'], 'wish':['w','i','sh'], 'rush':['r','u','sh'],
+                'gash':['g','a','sh'], 'cash':['c','a','sh'], 'dash':['d','a','sh'],
+                'flash':['f','l','a','sh'], 'mash':['m','a','sh'],
+                // CH words
+                'chip':['ch','i','p'], 'chips':['ch','i','p','s'], 'chat':['ch','a','t'],
+                'chin':['ch','i','n'], 'chop':['ch','o','p'], 'rich':['r','i','ch'], 'much':['m','u','ch'],
+                // TH words
+                'math':['m','a','th'], 'path':['p','a','th'], 'bath':['b','a','th'],
+                'thin':['th','i','n'], 'thick':['th','i','ck'],
+                // CK words
+                'back':['b','a','ck'], 'duck':['d','u','ck'], 'neck':['n','e','ck'],
+                'rock':['r','o','ck'], 'lock':['l','o','ck'], 'luck':['l','u','ck'],
+                // NG/NK words
+                'song':['s','o','ng'], 'sing':['s','i','ng'],
+                // Blend words (no digraph but stored here for consistency)
+                'snap':['s','n','a','p'], 'trip':['t','r','i','p'], 'flat':['f','l','a','t'],
+                'grip':['g','r','i','p'], 'sled':['s','l','e','d'], 'drip':['d','r','i','p'],
+                'spin':['s','p','i','n'], 'grit':['g','r','i','t'], 'twin':['t','w','i','n'],
+                'stop':['s','t','o','p'], 'drop':['d','r','o','p'], 'frog':['f','r','o','g'],
+                'plot':['p','l','o','t'], 'blob':['b','l','o','b'], 'fled':['f','l','e','d'],
+                'stem':['s','t','e','m'], 'drum':['d','r','u','m'], 'club':['c','l','u','b'],
+                'trap':['t','r','a','p'], 'plan':['p','l','a','n'], 'clap':['c','l','a','p'],
+                'clan':['c','l','a','n'], 'step':['s','t','e','p'], 'slim':['s','l','i','m'],
+                'crop':['c','r','o','p']
+            };
+            const weeks = [
+                { name:"Short a / CVC",      sounds:['a','m','s','t']     },
+                { name:"Short i / CVC",      sounds:['i','n','p','d']     },
+                { name:"Short o / CVC",      sounds:['o','c','k','r']     },
+                { name:"Short e/u / CVC",    sounds:['e','u','f','b']     },
+                { name:"Digraphs SH / CH",   sounds:['sh','ch','s','h']   },
+                { name:"Digraphs TH / CK",   sounds:['th','ck','ng','nk'] },
+                { name:"Consonant Blends",   sounds:['bl','cr','fl','gr'] },
+                { name:"Review Week",        sounds:['sh','th','st','nd'] }
+            ];
+            const evalWords = [
+                "cat","bat","fox","lad","van",
+                "pig","bin","log","cob","hen",
+                "net","pug","mud","jam","hat",
+                "bag","pit","pin","fix","mop",
+                "box","dog","vet","ten","met",
+                "cup","sub","rug","path","ship",
+                "shin","chips","song","cash","shell",
+                "fish","bath","math","leg","rich"
+            ];
+            for (let w = 1; w <= 8; w++) {
+                data[w] = {};
+                for (let d = 1; d <= 5; d++) {
+                    const idx = ((w-1)*5)+(d-1);
+                    const pair = SEGMENT_PAIRS[idx];
+                    data[w][d] = {
+                        sounds: weeks[w-1].sounds,
+                        syntax: SYNTAX_DATA[idx],
+                        segmenting: pair.map(word => ({ word, sounds: digraphMap[word] || word.split('') })),
+                        wordCheck: [
+                            { word: evalWords[idx],         type:'real'     },
+                            { word: PSEUDOS[idx],           type:'nonsense' },
+                            { word: PSEUDOS[(idx+10)%40],   type:'nonsense' },
+                            { word: PSEUDOS[(idx+20)%40],   type:'nonsense' }
+                        ].sort(() => Math.random() - 0.5),
+                        passage: STORIES[idx]
+                    };
+                }
+            }
+            return data;
+        };
+
+        const CURRICULUM_DATA = generateData();
+        const SIGHT_WORDS = ['the','of','and','a','to','in','is','you','that','it','he','was','for','on','are','as','with','his','they','at','be','this','have','from','or','one','had','by','word','but','not','what','all','were','we','when','your','can','said','there'];
+
+        // --- SLIDE WRAPPER ---
+        // Fills available space, scrolls internally if needed
+        const SlideWrapper = ({ children, title, subtitle, bg="bg-white" }) => (
+            <div className={`w-full h-full ${bg} rounded-3xl shadow-xl border border-slate-200 flex flex-col overflow-hidden`}>
+                <div className={`shrink-0 px-6 pt-5 pb-3 text-center border-b border-slate-100 ${bg}`}>
+                    <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight uppercase">{title}</h2>
+                    {subtitle && <p className="text-slate-400 mt-1 text-sm md:text-base font-medium italic">{subtitle}</p>}
+                </div>
+                <div className="flex-1 overflow-y-auto slide-scroll px-4 py-4 flex flex-col items-center justify-center">
+                    {children}
+                </div>
+            </div>
+        );
+
+        // --- SOUND WARMUP ---
+        const SoundWarmupSlide = ({ sounds }) => {
+            const [activeIdx, setActiveIdx] = useState(null);
+            return (
+                <SlideWrapper title="Sound Warmup" subtitle="Tap a sound and say it clearly!">
+                    <div className="flex flex-wrap justify-center gap-4 md:gap-6">
+                        {sounds.map((sound, idx) => (
+                            <button key={idx} onClick={() => setActiveIdx(idx)}
+                                className={`w-24 h-24 md:w-36 md:h-36 rounded-full flex items-center justify-center text-3xl md:text-5xl font-black transition-all border-b-[6px] active:border-b-0 active:translate-y-1 btn-pop ${activeIdx === idx ? 'bg-indigo-100 border-indigo-400 text-indigo-700 scale-110 shadow-inner' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 shadow-md'}`}>
+                                {sound}
+                            </button>
+                        ))}
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- SYNTACTIC AWARENESS ---
+        const SyntacticAwarenessSlide = ({ syntax }) => {
+            const [built, setBuilt]               = useState([]);
+            const [currentWords, setCurrentWords] = useState(syntax.words ? [...syntax.words] : []);
+            const [feedback, setFeedback]         = useState(null);
+            const [showMatch, setShowMatch]       = useState(null);
+            const [showFix, setShowFix]           = useState(false);
+
+            const reset = () => { setBuilt([]); setCurrentWords(syntax.words ? [...syntax.words] : []); setFeedback(null); setShowMatch(null); setShowFix(false); };
+
+            if (syntax.type === 'unscramble') return (
+                <SlideWrapper title="Syntactic Awareness" subtitle="Put the words in order!">
+                    <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+                        <div className="min-h-[60px] w-full flex flex-wrap justify-center items-center gap-2 p-4 border-4 border-dashed border-indigo-200 rounded-2xl bg-indigo-50/40 shadow-inner">
+                            {built.map((w, i) => <span key={i} className="text-2xl md:text-3xl font-black text-indigo-600 px-1">{w}</span>)}
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {currentWords.map((w, i) => (
+                                <button key={i} onClick={() => { setBuilt([...built, w]); setCurrentWords(currentWords.filter((_,ci) => ci !== i)); }}
+                                    className="px-5 py-3 bg-white border-4 border-slate-200 rounded-2xl text-xl md:text-2xl font-black hover:bg-indigo-50 btn-pop">{w}</button>
+                            ))}
+                        </div>
+                        <button onClick={reset} className="text-slate-400 font-bold uppercase tracking-widest text-sm underline hover:text-indigo-600">Reset</button>
+                    </div>
+                </SlideWrapper>
+            );
+
+            if (syntax.type === 'judge') {
+                const isWinner = feedback === (syntax.isCorrect ? 'sentence' : 'fragment');
+                return (
+                    <SlideWrapper title="Syntactic Awareness" subtitle="Sentence or fragment?">
+                        <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+                            <div className="bg-slate-50 px-6 py-5 rounded-2xl border-2 border-slate-200 shadow-inner w-full text-center">
+                                <p className="text-2xl md:text-3xl font-black text-slate-800 italic">"{syntax.sentence}"</p>
+                            </div>
+                            <div className="flex gap-6">
+                                <button onClick={() => setFeedback('sentence')}
+                                    className={`px-8 py-5 rounded-2xl border-4 transition-all btn-pop flex flex-col items-center gap-2 ${feedback === 'sentence' ? (syntax.isCorrect ? 'bg-green-100 border-green-500 scale-105' : 'bg-red-100 border-red-500') : 'bg-white border-slate-200'}`}>
+                                    <ThumbsUp size={48} className={feedback === 'sentence' && !syntax.isCorrect ? 'text-red-600' : 'text-green-600'} />
+                                    <p className="font-black text-lg uppercase">Sentence</p>
+                                </button>
+                                <button onClick={() => setFeedback('fragment')}
+                                    className={`px-8 py-5 rounded-2xl border-4 transition-all btn-pop flex flex-col items-center gap-2 ${feedback === 'fragment' ? (!syntax.isCorrect ? 'bg-green-100 border-green-500 scale-105' : 'bg-red-100 border-red-500') : 'bg-white border-slate-200'}`}>
+                                    <ThumbsDown size={48} className={feedback === 'fragment' && !syntax.isCorrect ? 'text-green-600' : 'text-red-600'} />
+                                    <p className="font-black text-lg uppercase">Fragment</p>
+                                </button>
+                            </div>
+                            {feedback && !isWinner && <div className="p-4 bg-red-50 border-2 border-red-200 rounded-2xl w-full"><p className="text-red-600 font-black text-base md:text-lg leading-snug text-center">{syntax.error}</p></div>}
+                            {feedback && isWinner  && <div className="p-4 bg-green-50 border-2 border-green-200 rounded-2xl animate-bounce w-full text-center"><p className="text-green-700 font-black text-xl">Excellent work! You found it! 🎉</p></div>}
+                        </div>
+                    </SlideWrapper>
+                );
+            }
+
+            if (syntax.type === 'match') return (
+                <SlideWrapper title="Syntactic Awareness" subtitle="Complete the sentence!">
+                    <div className="w-full max-w-2xl flex flex-col items-center gap-3">
+                        <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-2xl text-xl md:text-2xl font-black text-blue-800 w-full text-center uppercase tracking-tight">{syntax.who}…</div>
+                        <div className="flex flex-col gap-3 w-full">
+                            {syntax.choices.map((choice, i) => (
+                                <button key={i} onClick={() => { setShowMatch(i); setFeedback(i === syntax.correctIdx); }}
+                                    className={`p-4 border-4 rounded-2xl text-lg md:text-xl font-bold transition-all btn-pop text-left ${showMatch === i ? (feedback ? 'bg-green-100 border-green-500 text-green-700' : 'bg-red-100 border-red-500 text-red-700') : 'bg-white border-slate-200 hover:border-blue-300'}`}>
+                                    {choice}
+                                </button>
+                            ))}
+                        </div>
+                        {feedback === false && showMatch !== null && <p className="text-red-500 font-black text-base">Not quite — try again!</p>}
+                    </div>
+                </SlideWrapper>
+            );
+
+            if (syntax.type === 'punctuation') return (
+                <SlideWrapper title="Syntactic Awareness" subtitle="What punctuation goes at the end?">
+                    <div className="w-full max-w-xl flex flex-col items-center gap-5">
+                        <div className="bg-slate-50 px-6 py-5 rounded-2xl border-2 border-slate-200 shadow-inner w-full text-center">
+                            <p className="text-2xl md:text-3xl font-black text-slate-800 italic">"{syntax.sentence}___"</p>
+                        </div>
+                        <div className="flex gap-6">
+                            {['.','?','!'].map(p => (
+                                <button key={p} onClick={() => setFeedback(p === syntax.correct)}
+                                    className={`w-20 h-20 md:w-28 md:h-28 rounded-full border-4 text-4xl md:text-5xl font-black transition-all btn-pop ${feedback !== null && p === syntax.correct ? 'bg-green-500 text-white scale-110 shadow-xl' : feedback !== null && p !== syntax.correct ? 'bg-white border-slate-100 opacity-30' : 'bg-white border-slate-300 text-indigo-600 hover:border-indigo-400'}`}>{p}</button>
+                            ))}
+                        </div>
+                        {feedback === false && <p className="text-red-500 font-black text-base">Not quite — what kind of sentence is it?</p>}
+                        {feedback === true  && <p className="text-green-600 font-black text-lg">Yes! Great job! ✓</p>}
+                    </div>
+                </SlideWrapper>
+            );
+
+            // proofreader
+            return (
+                <SlideWrapper title="Syntactic Awareness" subtitle="Find the mistake!">
+                    <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+                        <div className="flex flex-wrap justify-center gap-3">
+                            {syntax.sentence.split(' ').map((word, i) => {
+                                const errorMatch = syntax.choices.find(c => c.word.toLowerCase() === word.toLowerCase());
+                                return (
+                                    <button key={i} onClick={() => { if (errorMatch) setFeedback(errorMatch.error); }}
+                                        className={`text-3xl md:text-4xl font-black p-3 rounded-2xl transition-all ${feedback && errorMatch ? 'bg-red-100 text-red-600 border-4 border-red-400 scale-105 shadow-lg' : 'hover:bg-slate-100'}`}>
+                                        {word}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {feedback && <div className="p-4 bg-red-50 border-2 border-red-200 rounded-2xl text-red-600 font-black text-base md:text-lg text-center w-full">{feedback}</div>}
+                        <button onClick={() => setShowFix(true)} className="px-8 py-4 bg-green-600 text-white rounded-full font-black text-xl uppercase shadow-xl hover:scale-105 active:scale-95 transition-all btn-pop">Fix Sentence</button>
+                        {showFix && <div className="text-2xl md:text-3xl font-black text-green-700 italic">"{syntax.right}"</div>}
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- REAL OR NONSENSE ---
+        const RealOrNonsenseSlide = ({ data }) => {
+            const [currentIdx, setCurrentIdx] = useState(0);
+            const [selected, setSelected]     = useState(null);
+            const [done, setDone]             = useState(false);
+            const currentItem = data[currentIdx];
+
+            const handleSelect = (type) => {
+                setSelected(type);
+                setTimeout(() => {
+                    if (currentIdx < data.length - 1) { setSelected(null); setCurrentIdx(currentIdx + 1); }
+                    else setDone(true);
+                }, 900);
+            };
+
+            if (done) return (
+                <SlideWrapper title="Real or Nonsense?" subtitle="Decode the word and decide!">
+                    <div className="flex flex-col items-center gap-4 py-4">
+                        <div className="text-7xl leading-none">🎉</div>
+                        <p className="text-4xl font-black text-green-700 uppercase">All Done!</p>
+                        <p className="text-lg text-slate-500 font-bold">Great decoding work!</p>
+                        <button onClick={() => { setDone(false); setCurrentIdx(0); setSelected(null); }}
+                            className="mt-2 px-8 py-4 bg-indigo-600 text-white rounded-full font-black text-xl uppercase shadow-xl hover:scale-105 transition-all btn-pop">Play Again</button>
+                    </div>
+                </SlideWrapper>
+            );
+
+            return (
+                <SlideWrapper title="Real or Nonsense?" subtitle="Decode the word and decide!">
+                    <div className="w-full max-w-xl flex flex-col items-center gap-4">
+                        <div className={`w-full py-8 md:py-10 rounded-3xl border-[6px] flex items-center justify-center transition-all shadow-inner ${selected === null ? 'bg-white border-slate-200' : (selected === currentItem.type ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500')}`}>
+                            <h3 className="text-5xl md:text-7xl font-black text-slate-800 tracking-widest comic-font uppercase">{currentItem.word}</h3>
+                        </div>
+                        <div className="flex justify-center gap-2">
+                            {data.map((_, i) => (
+                                <div key={i} className={`w-3 h-3 rounded-full transition-all ${i < currentIdx ? 'bg-green-400' : i === currentIdx ? 'bg-indigo-500 scale-125' : 'bg-slate-200'}`} />
+                            ))}
+                        </div>
+                        <div className="flex gap-4 w-full">
+                            <button onClick={() => handleSelect('real')} disabled={selected !== null}
+                                className={`flex-1 py-5 rounded-2xl border-4 flex flex-col items-center gap-2 transition-all btn-pop ${selected === 'real' ? 'bg-green-100 border-green-600 scale-105' : 'bg-white border-slate-200 hover:border-green-400'}`}>
+                                <ThumbsUp size={44} className="text-green-600" />
+                                <span className="font-black text-xl uppercase text-green-700">Real</span>
+                            </button>
+                            <button onClick={() => handleSelect('nonsense')} disabled={selected !== null}
+                                className={`flex-1 py-5 rounded-2xl border-4 flex flex-col items-center gap-2 transition-all btn-pop ${selected === 'nonsense' ? 'bg-red-100 border-red-600 scale-105' : 'bg-white border-slate-200 hover:border-red-400'}`}>
+                                <ThumbsDown size={44} className="text-red-600" />
+                                <span className="font-black text-xl uppercase text-red-700">Nonsense</span>
+                            </button>
+                        </div>
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- SEGMENTING ---
+        const SegmentingSlide = ({ items }) => {
+            const [currentIdx, setCurrentIdx]       = useState(0);
+            const [pushedTokens, setPushedTokens]   = useState([]);
+            const [isWordVisible, setIsWordVisible] = useState(true);
+            const currentItem = items[currentIdx] || items[0];
+
+            const pushToken = () => { if (pushedTokens.length < currentItem.sounds.length) setPushedTokens([...pushedTokens, true]); };
+            const nextWord  = () => { setPushedTokens([]); setIsWordVisible(true); setCurrentIdx((currentIdx + 1) % items.length); };
+
+            return (
+                <SlideWrapper title="Push the Sounds" subtitle="Digraphs like 'sh' or 'th' count as ONE sound!">
+                    <div className="w-full max-w-xl flex flex-col items-center gap-4">
+                        <button onClick={() => setIsWordVisible(false)}
+                            className={`w-full h-28 md:h-36 rounded-3xl flex items-center justify-center border-4 shadow-inner transition-all relative ${isWordVisible ? 'bg-indigo-50 border-indigo-100' : 'bg-slate-100 border-slate-200 opacity-60'}`}>
+                            <h3 className={`text-5xl md:text-7xl font-black tracking-wider transition-all duration-500 lowercase ${isWordVisible ? 'text-indigo-900 opacity-100' : 'opacity-0'}`}>{currentItem.word}</h3>
+                            {!isWordVisible && <span className="absolute text-slate-400 font-bold text-xl uppercase tracking-widest animate-pulse">Push the sounds!</span>}
+                        </button>
+                        <div className="flex flex-wrap justify-center gap-3 md:gap-4">
+                            {currentItem.sounds.map((sound, idx) => (
+                                <div key={idx} className="w-16 h-16 md:w-20 md:h-20 border-4 border-dashed border-slate-300 rounded-2xl flex items-center justify-center bg-white shadow-sm relative">
+                                    {pushedTokens[idx] && (
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                            <div className="w-10 h-10 md:w-14 md:h-14 bg-orange-500 rounded-full shadow-lg animate-token" />
+                                            <span className="mt-1 font-black text-sm md:text-base text-indigo-700 uppercase comic-font">{sound}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex gap-4 mt-2">
+                            <button onClick={pushToken} className="px-7 py-4 bg-orange-600 text-white rounded-full font-black text-lg shadow-xl active:scale-95 transition-all uppercase btn-pop">Push Sound</button>
+                            {items.length > 1 && <button onClick={nextWord} className="px-7 py-4 bg-slate-800 text-white rounded-full font-black text-lg shadow-xl active:scale-95 transition-all uppercase btn-pop">Next Word</button>}
+                        </div>
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- SIGHT WORD RAN ---
+        const SightWordRANSlide = ({ sessionKey }) => {
+            const [trackingIdx, setTrackingIdx] = useState(-1);
+            const [elapsed, setElapsed]         = useState(0);
+            const timerRef = useRef(null);
+            const activeItems = useMemo(() => [...SIGHT_WORDS].sort(() => Math.random() - 0.5).slice(0, 10), [sessionKey]);
+
+            const handleNext = () => {
+                if (trackingIdx === -1) {
+                    setElapsed(0); setTrackingIdx(0);
+                    timerRef.current = setInterval(() => setElapsed(prev => prev + 0.1), 100);
+                } else if (trackingIdx < activeItems.length - 1) {
+                    setTrackingIdx(trackingIdx + 1);
+                } else {
+                    clearInterval(timerRef.current); setTrackingIdx(-2);
+                }
+            };
+
+            return (
+                <SlideWrapper title="Sight Word RAN" subtitle="Name the words as fast as you can!">
+                    <div className="w-full flex flex-col items-center gap-3">
+                        <div className="flex items-center gap-3 bg-slate-800 text-white px-6 py-3 rounded-2xl font-mono text-2xl md:text-3xl shadow-xl">
+                            <TimerIcon size={28} /> <span>{elapsed.toFixed(1)}s</span>
+                        </div>
+                        <div className="grid grid-cols-5 grid-rows-2 gap-2 md:gap-4 p-4 md:p-6 bg-slate-100 rounded-3xl border-2 w-full shadow-inner">
+                            {activeItems.map((item, idx) => (
+                                <div key={idx} className={`aspect-video flex items-center justify-center rounded-2xl transition-all duration-200 border-4 ${trackingIdx === idx ? 'border-yellow-400 bg-yellow-100 scale-105 shadow-xl z-10' : 'border-white bg-white shadow-sm'}`}>
+                                    <span className={`font-bold text-slate-800 ${trackingIdx === idx ? 'text-xl md:text-2xl' : 'text-base md:text-xl'}`}>{item}</span>
+                                </div>
+                            ))}
+                        </div>
+                        <button onClick={handleNext} disabled={trackingIdx === -2}
+                            className="px-10 py-4 bg-yellow-400 text-yellow-900 rounded-full font-black text-2xl md:text-3xl shadow-2xl hover:scale-105 active:scale-95 transition-all uppercase btn-pop">
+                            {trackingIdx === -1 ? 'Start' : trackingIdx === -2 ? '🏆 Magnificent!' : 'Next Word'}
+                        </button>
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- FLUENCY PASSAGE ---
+        const FluencyPassageSlide = ({ passage }) => {
+            const [wordIdx, setWordIdx] = useState(-1);
+            const words = passage.split(' ');
+            return (
+                <SlideWrapper title="Fluency Reading" subtitle="Tap NEXT to follow along as you read aloud!">
+                    <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+                        <div className="bg-indigo-50 p-5 md:p-8 rounded-3xl border-2 border-indigo-100 shadow-inner text-center w-full slide-scroll" style={{maxHeight:'200px'}}>
+                            <div className="flex flex-wrap justify-center gap-x-3 gap-y-3 leading-relaxed">
+                                {words.map((w, i) => (
+                                    <span key={i} className={`text-xl md:text-2xl font-medium transition-all duration-150 px-2 py-1 rounded-xl ${wordIdx === i ? 'bg-yellow-400 text-slate-900 scale-110 shadow-lg' : 'text-slate-700'}`}>{w}</span>
+                                ))}
+                            </div>
+                        </div>
+                        <button onClick={() => setWordIdx(prev => (prev < words.length - 1 ? prev + 1 : -1))}
+                            className="px-10 py-5 bg-indigo-600 text-white rounded-full font-black text-2xl md:text-3xl shadow-2xl hover:bg-indigo-700 active:scale-95 transition-all uppercase btn-pop">
+                            {wordIdx === -1 ? 'START' : wordIdx === words.length - 1 ? 'DONE! ✓' : 'NEXT WORD'}
+                        </button>
+                    </div>
+                </SlideWrapper>
+            );
+        };
+
+        // --- APP ---
+        const App = () => {
+            const [selectedWeek, setSelectedWeek] = useState(null);
+            const [selectedDay,  setSelectedDay]  = useState(null);
+            const [slideIndex,   setSlideIndex]   = useState(0);
+
+            const weekContent = selectedWeek ? CURRICULUM_DATA[selectedWeek] : null;
+            const dayContent  = (weekContent && selectedDay) ? (weekContent[selectedDay] || weekContent[1]) : null;
+            const sessionKey  = `${selectedWeek}-${selectedDay}`;
+
+            const slides = dayContent ? [
+                // 0: Intro
+                <div key={`intro-${sessionKey}`} className="w-full h-full bg-indigo-700 text-white rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center p-8 border-b-[10px] border-indigo-900">
+                    <span className="bg-indigo-600 px-6 py-2 rounded-full font-black mb-5 border-2 border-indigo-400 text-lg uppercase tracking-widest shadow-lg">Week {selectedWeek} · Day {selectedDay}</span>
+                    <h1 className="text-6xl md:text-8xl font-black mb-6 leading-none uppercase tracking-tighter">BASIC<br/>Phonics</h1>
+                    <button onClick={() => setSlideIndex(1)} className="px-12 py-5 bg-white text-indigo-700 rounded-full text-3xl font-black shadow-2xl hover:scale-105 active:scale-95 transition-all uppercase tracking-widest btn-pop">Begin Session</button>
+                </div>,
+                // 1: Sound Warmup
+                <SoundWarmupSlide key={`warmup-${sessionKey}`} sounds={dayContent.sounds} />,
+                // 2: Syntax
+                <SyntacticAwarenessSlide key={`syntax-${sessionKey}`} syntax={dayContent.syntax} />,
+                // 3: Segmenting
+                <SegmentingSlide key={`seg-${sessionKey}`} items={dayContent.segmenting} />,
+                // 4: Real or Nonsense
+                <RealOrNonsenseSlide key={`nonsense-${sessionKey}`} data={dayContent.wordCheck} />,
+                // 5: Sight Word RAN
+                <SightWordRANSlide key={`ran-${sessionKey}`} sessionKey={sessionKey} />,
+                // 6: Fluency
+                <FluencyPassageSlide key={`fluency-${sessionKey}`} passage={dayContent.passage} />,
+                // 7: Conclusion
+                <div key={`conclusion-${sessionKey}`} className="w-full h-full bg-emerald-600 text-white rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center p-8 border-b-[10px] border-emerald-800">
+                    <div className="text-8xl mb-4">🏆</div>
+                    <h1 className="text-5xl md:text-7xl font-black mb-3 uppercase tracking-tighter leading-none">Magnificent!</h1>
+                    <p className="text-xl md:text-2xl mb-8 opacity-95 font-bold tracking-widest uppercase">Day Complete!</p>
+                    <div className="flex flex-wrap justify-center gap-4">
+                        <button onClick={() => setSlideIndex(0)} className="px-8 py-4 bg-emerald-700 text-white border-2 border-emerald-500 rounded-full text-xl font-black shadow-xl active:scale-95 transition-all uppercase btn-pop">Restart</button>
+                        <button onClick={() => { setSelectedDay(null); setSlideIndex(0); }} className="px-8 py-4 bg-white text-emerald-700 rounded-full text-xl font-black shadow-xl flex items-center gap-3 active:scale-95 uppercase btn-pop"><Home size={28}/> Menu</button>
+                    </div>
+                </div>
+            ] : [];
+
+            const next = () => setSlideIndex(prev => Math.min(slides.length - 1, prev + 1));
+            const prev = () => setSlideIndex(prev => Math.max(0, prev - 1));
+
+            // Week select
+            if (!selectedWeek) return (
+                <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto slide-scroll">
+                    <h1 className="text-5xl md:text-7xl font-black text-slate-900 mb-1 uppercase tracking-tighter leading-none">BASIC Phonics</h1>
+                    <p className="text-lg text-slate-400 mb-8 font-bold uppercase tracking-widest italic">Building Blocks of Literacy</p>
+                    <div className="grid grid-cols-4 gap-3 md:gap-6 w-full max-w-3xl">
+                        {[1,2,3,4,5,6,7,8].map(week => (
+                            <button key={week} onClick={() => setSelectedWeek(week)}
+                                className="h-24 md:h-32 bg-white rounded-3xl shadow-lg border-4 border-transparent hover:border-indigo-500 transition-all flex flex-col items-center justify-center group overflow-hidden relative btn-pop">
+                                <span className="text-7xl font-black text-slate-100/60 absolute -bottom-3 group-hover:scale-110 transition-transform">{week}</span>
+                                <h3 className="text-2xl font-black text-slate-800 relative z-10 uppercase">WEEK {week}</h3>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // Day select
+            if (!selectedDay) return (
+                <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center p-6 md:p-10">
+                    <button onClick={() => setSelectedWeek(null)} className="mb-6 text-slate-400 hover:text-indigo-600 font-black flex items-center gap-2 uppercase tracking-widest text-base transition-colors"><ChevronLeft size={28}/> Back</button>
+                    <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-8 uppercase tracking-tight">Select Day</h1>
+                    <div className="grid grid-cols-5 gap-3 md:gap-6 w-full max-w-2xl">
+                        {[1,2,3,4,5].map(day => (
+                            <button key={day} onClick={() => { setSelectedDay(day); setSlideIndex(0); }}
+                                className="h-24 md:h-32 bg-white rounded-3xl shadow-lg border-4 border-transparent hover:border-indigo-500 transition-all flex flex-col items-center justify-center group btn-pop">
+                                <h3 className="text-2xl font-black text-slate-800 group-hover:scale-110 transition-transform uppercase">DAY {day}</h3>
+                                <p className="mt-1 text-indigo-500 font-bold text-xs uppercase tracking-widest">Start</p>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // Session — full viewport, no scrolling, nav bar at bottom
+            return (
+                <div className="w-full h-full flex flex-col bg-slate-50">
+                    {/* Progress bar */}
+                    <div className="shrink-0 px-4 md:px-8 pt-3 pb-2">
+                        <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden shadow-inner">
+                            <div className="h-full bg-indigo-500 transition-all duration-700" style={{ width:`${(slideIndex/(slides.length-1))*100}%` }} />
+                        </div>
+                    </div>
+                    {/* Slide area — fills remaining space */}
+                    <div className="flex-1 min-h-0 px-4 md:px-8 py-2">
+                        {slides[slideIndex]}
+                    </div>
+                    {/* Bottom nav — always visible, never overlapping */}
+                    <div className="shrink-0 px-4 md:px-8 py-3">
+                        <div className="flex items-center justify-between px-4 md:px-8 py-3 bg-white rounded-full border-2 border-slate-200 shadow-lg">
+                            <button onClick={prev} disabled={slideIndex===0} className={`flex items-center gap-2 text-slate-600 font-black text-lg md:text-xl transition-all ${slideIndex===0?'opacity-0 invisible':'hover:text-indigo-600'}`}><ChevronLeft size={28}/> BACK</button>
+                            <button onClick={() => { setSelectedDay(null); setSlideIndex(0); }} className="bg-slate-100 border-2 border-slate-200 text-slate-500 px-5 py-2 rounded-full font-black text-base flex items-center gap-2 hover:text-indigo-600 transition-all"><Home size={22}/> Menu</button>
+                            <button onClick={next} disabled={slideIndex===slides.length-1} className={`flex items-center gap-2 text-slate-600 font-black text-lg md:text-xl transition-all ${slideIndex===slides.length-1?'opacity-0 invisible':'hover:text-indigo-600'}`}>NEXT <ChevronRight size={28}/></button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
